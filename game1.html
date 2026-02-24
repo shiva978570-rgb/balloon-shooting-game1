@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Balloon Shooting Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+    margin:0;
+    background:linear-gradient(#87ceeb,#e0f7fa);
+    overflow:hidden;
+    font-family:Segoe UI, sans-serif;
+}
+
+/* HUD */
+#hud{
+    position:fixed;
+    top:10px;
+    width:100%;
+    display:flex;
+    justify-content:center;
+    gap:30px;
+    z-index:10;
+    font-size:18px;
+    font-weight:bold;
+}
+
+#hud span{
+    color:#d60000;
+}
+
+/* Overlay */
+#overlay{
+    position:absolute;
+    inset:0;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    background:rgba(0,0,0,0.6);
+    z-index:20;
+}
+
+#panel{
+    background:white;
+    padding:30px 50px;
+    border-radius:12px;
+    text-align:center;
+}
+
+button{
+    padding:12px 30px;
+    font-size:16px;
+    cursor:pointer;
+}
+
+canvas{
+    cursor:crosshair;
+}
+</style>
+</head>
+
+<body>
+
+<div id="hud">
+    Score: <span id="score">0</span>
+    Missed: <span id="missed">0</span>
+</div>
+
+<div id="overlay">
+    <div id="panel">
+        <h1>Balloon Shooting Game</h1>
+        <p>Shoot the balloons before they escape!</p>
+        <button onclick="startGame()">Start Game</button>
+    </div>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+const scoreEl = document.getElementById("score");
+const missedEl = document.getElementById("missed");
+const overlay = document.getElementById("overlay");
+const panel = document.getElementById("panel");
+
+let balloons = [];
+let bullets = [];
+let score = 0;
+let missed = 0;
+let running = false;
+
+/* Balloon */
+class Balloon{
+    constructor(){
+        this.r = 25 + Math.random()*15;
+        this.x = Math.random()*(canvas.width - this.r*2) + this.r;
+        this.y = canvas.height + this.r;
+        this.speed = 1 + Math.random()*1.5;
+        this.color = `hsl(${Math.random()*360},80%,60%)`;
+    }
+
+    draw(){
+        ctx.beginPath();
+        ctx.arc(this.x,this.y,this.r,0,Math.PI*2);
+        ctx.fillStyle=this.color;
+        ctx.fill();
+
+        // string
+        ctx.beginPath();
+        ctx.moveTo(this.x,this.y+this.r);
+        ctx.lineTo(this.x,this.y+this.r+30);
+        ctx.strokeStyle="#555";
+        ctx.stroke();
+    }
+
+    update(){
+        this.y -= this.speed;
+        return this.y > -this.r;
+    }
+}
+
+/* Bullet */
+class Bullet{
+    constructor(x,y){
+        this.x = x;
+        this.y = y;
+        this.r = 4;
+        this.speed = 8;
+    }
+
+    draw(){
+        ctx.beginPath();
+        ctx.arc(this.x,this.y,this.r,0,Math.PI*2);
+        ctx.fillStyle="black";
+        ctx.fill();
+    }
+
+    update(){
+        this.y -= this.speed;
+        return this.y > 0;
+    }
+}
+
+/* Spawn balloon */
+function spawnBalloon(){
+    if(!running) return;
+    balloons.push(new Balloon());
+    setTimeout(spawnBalloon, 800);
+}
+
+/* Shoot bullet */
+canvas.addEventListener("mousedown", e=>{
+    if(!running) return;
+    bullets.push(new Bullet(e.clientX, canvas.height));
+});
+
+/* Start game */
+function startGame(){
+    score=0;
+    missed=0;
+    balloons=[];
+    bullets=[];
+    running=true;
+    overlay.style.display="none";
+    updateHUD();
+    spawnBalloon();
+    animate();
+}
+
+function updateHUD(){
+    scoreEl.innerText=score;
+    missedEl.innerText=missed;
+}
+
+/* Main loop */
+function animate(){
+    if(!running) return;
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    balloons.forEach((b,i)=>{
+        if(!b.update()){
+            balloons.splice(i,1);
+            missed++;
+            updateHUD();
+            if(missed>=10) endGame();
+        }
+        b.draw();
+    });
+
+    bullets.forEach((bl,i)=>{
+        if(!bl.update()){
+            bullets.splice(i,1);
+        }
+        bl.draw();
+    });
+
+    // collision
+    bullets.forEach((bl,bi)=>{
+        balloons.forEach((b,ci)=>{
+            let d = Math.hypot(bl.x-b.x, bl.y-b.y);
+            if(d < bl.r + b.r){
+                balloons.splice(ci,1);
+                bullets.splice(bi,1);
+                score += 10;
+                updateHUD();
+            }
+        });
+    });
+
+    requestAnimationFrame(animate);
+}
+
+function endGame(){
+    running=false;
+    overlay.style.display="flex";
+    panel.innerHTML=`
+        <h1>Game Over</h1>
+        <p>Score: <b>${score}</b></p>
+        <button onclick="location.reload()">Play Again</button>
+    `;
+}
+
+onresize=()=>{
+    canvas.width=innerWidth;
+    canvas.height=innerHeight;
+};
+</script>
+
+</body>
+</html>
